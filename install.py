@@ -30,7 +30,7 @@ class Profile:
 
 PROFILES = {
     "desktop": Profile(shared_paths=None, repositories=(".agents", "Scripts"), gnome=True),
-    "server": Profile(shared_paths=(".config/nvim",), repositories=(".agents",), package=True),
+    "server": Profile(shared_paths=(".config/nvim", ".claude/settings.json"), repositories=(".agents",), package=True),
 }
 NOTIFICATION_EXTENSION = "dismiss-notification@local"
 
