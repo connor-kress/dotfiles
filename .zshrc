@@ -107,6 +107,8 @@ esac
 # pnpm end
 
 export NVM_DIR="$HOME/.nvm"
+# Use the newest installed Node 24 patch without invoking nvm at startup.
+path=("$NVM_DIR"/versions/node/v24.<->.<->/bin(N/nOn[1]) "${path[@]}")
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh" --no-use  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 

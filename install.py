@@ -2,12 +2,14 @@
 
 import argparse
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parent
@@ -16,6 +18,7 @@ REPOSITORIES = {
     ".agents": "git@github.com:connor-kress/agents-config.git",
     "Scripts": "git@github.com:connor-kress/Scripts.git",
 }
+NPM_PACKAGES = ("clerk", "convex", "hunkdiff", "neon", "@opencode/cli", "vercel", "workos")
 
 
 @dataclass(frozen=True)
@@ -133,9 +136,72 @@ def enable_notification_extension(*, dry_run: bool) -> None:
     say(f"Enabled GNOME extension: {NOTIFICATION_EXTENSION}")
 
 
+def link_node_commands(home: Path, node_bin: Path) -> None:
+    local_bin = home / ".local/bin"
+    local_bin.mkdir(parents=True, exist_ok=True)
+    # npm launchers using /usr/bin/env node need the runtime on PATH too.
+    binaries = {"node"}
+    for package in NPM_PACKAGES:
+        manifest = node_bin.parent / "lib/node_modules" / package / "package.json"
+        commands = json.loads(manifest.read_text())["bin"]
+        if isinstance(commands, str):
+            commands = [package.split("/")[-1]]
+        binaries.update(commands)
+
+    links = {}
+    for command in sorted(binaries):
+        if Path(command).name != command or not (node_bin / command).is_file():
+            raise RuntimeError(f"Missing or invalid npm command: {command}")
+        link = local_bin / command
+        if link.is_symlink():
+            target = link.readlink()
+            if target == node_bin / command:
+                continue
+            if not target.match(str(home / ".nvm/versions/node/v*/bin" / command)):
+                raise RuntimeError(f"Conflict: {link} points to {target}")
+        elif link.exists():
+            raise RuntimeError(f"Conflict: {link} is not an NVM link")
+        links[link] = node_bin / command
+
+    with TemporaryDirectory(dir=local_bin) as staging:
+        for link, target in links.items():
+            if link.is_symlink():
+                replacement = Path(staging) / link.name
+                replacement.symlink_to(target)
+                replacement.replace(link)
+            else:
+                link.symlink_to(target)
+
+
+def install_node(home: Path, *, dry_run: bool) -> None:
+    nvm_dir = home / ".nvm"
+    if not (nvm_dir / "nvm.sh").is_file():
+        if nvm_dir.exists() or nvm_dir.is_symlink():
+            raise RuntimeError(f"Conflict: {nvm_dir} exists but has no nvm.sh")
+        say(f"{'Would install' if dry_run else 'Installing'} nvm in {nvm_dir}")
+        if not dry_run:
+            run_install_command([
+                "git", "clone", "--depth=1", "--branch=v0.40.4",
+                "https://github.com/nvm-sh/nvm.git", str(nvm_dir),
+            ])
+
+    say(f"{'Would install' if dry_run else 'Installing'} Node 24 and latest npm tools: {', '.join(NPM_PACKAGES)}")
+    if dry_run:
+        say("Would link node and the packages' commands into ~/.local/bin")
+    else:
+        node_bin = subprocess.check_output([
+            "bash", "-c",
+            'export NVM_DIR="$1"; shift; source "$NVM_DIR/nvm.sh" --no-use && '
+            'nvm install 24 >&2 && npm install --global --prefix "${NVM_BIN%/bin}" '
+            '--prefer-online "$@" >&2 && printf "%s" "$NVM_BIN"',
+            "install-node", str(nvm_dir), *(f"{name}@latest" for name in NPM_PACKAGES),
+        ], text=True)
+        link_node_commands(home, Path(node_bin))
+
+
 def install(home: Path, name: str, *, dry_run: bool) -> int:
     profile = PROFILES[name]
-    for command in ("git", "stow"):
+    for command in ("git", "stow", "bash", "curl"):
         if shutil.which(command) is None:
             say(f"Missing dependency: {command}. Install it and rerun install.py.")
             return 1
@@ -190,6 +256,8 @@ def install(home: Path, name: str, *, dry_run: bool) -> int:
         return 1
     else:
         say("Would run ~/.agents/install.py after cloning; its conflicts cannot be checked yet.")
+
+    install_node(home, dry_run=dry_run)
 
     if not dry_run:
         for command in commands:
