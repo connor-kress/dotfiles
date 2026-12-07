@@ -2,6 +2,6 @@
     "uuid": "dismiss-notification@local",
     "name": "Dismiss current notification",
     "description": "Expose a D-Bus command to dismiss the visible notification and remove it from history.",
-    "shell-version": ["50"],
+    "shell-version": ["50", "51"],
     "version": 1
 }
