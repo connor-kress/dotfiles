@@ -8,11 +8,6 @@ All scripts in ~/Scripts are available at
 https://github.com/connor-kress/Scripts.git
 """
 
-# [[keybinds.custom]]
-# name = "Convert Clipboard To Title Case"
-# command = '''python /home/connor/Scripts/title_case.py'''
-# shortcut = "<Ctrl><Alt>o"
-
 [[keybinds.custom]]
 name = "Delete Video From Clipboard"
 command = '''
@@ -146,11 +141,6 @@ shortcut = "<Alt>space"
 name = "Dismiss Current Notification"
 command = "/home/connor/.local/bin/dismiss-notification"
 shortcut = "<Super><Shift>n"
-
-# [[keybinds.custom]]
-# name = "Search with ytfzf"
-# command = '''alacritty -e ytfzf'''
-# shortcut = "..."
 
 [[keybinds.custom]]
 name = "Tmux Sessionizer"
